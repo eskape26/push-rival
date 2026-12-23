@@ -48,7 +48,7 @@ export default function Camera({ s, snap, close }: { s: Session; snap: Snap; clo
           const now = performance.now(), r = lm!.detectForVideo(v, now), img = r.landmarks[0]
           // Au plus la moitié du temps en analyse : les boutons restent réactifs sur un téléphone lent.
           rest = performance.now() + Math.max(30, performance.now() - now)
-          const st = count(img, r.worldLandmarks[0], now)
+          const st = count(img, now)
           if (st.counted) { bump(1); play('rep'); buzz(20) }
           if (st.hint !== prevHint) { prevHint = st.hint; setHint(st.hint); setOk(st.ok) }
           const cv = canvas.current!; cv.width = v.videoWidth; cv.height = v.videoHeight
@@ -73,8 +73,8 @@ export default function Camera({ s, snap, close }: { s: Session; snap: Snap; clo
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-ink" role="dialog" aria-label="Comptage par caméra">
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <video ref={video} playsInline muted className="absolute inset-0 size-full -scale-x-100 object-cover" />
-        <canvas ref={canvas} className="absolute inset-0 size-full -scale-x-100 object-cover" />
+        <video ref={video} playsInline muted className="absolute inset-0 size-full -scale-x-100 object-contain" />
+        <canvas ref={canvas} className="absolute inset-0 size-full -scale-x-100 object-contain" />
         <div className="pad-t absolute inset-x-0 top-0 flex justify-between bg-gradient-to-b from-black/80 to-transparent px-5 pb-8">
           <p className="sport text-3xl">{snap.me!.name} {total(snap.me)}</p><p className="sport text-3xl">{snap.opp!.name} {total(snap.opp)}</p>
         </div>
@@ -83,7 +83,7 @@ export default function Camera({ s, snap, close }: { s: Session; snap: Snap; clo
         {err && <p className="absolute inset-0 grid place-items-center p-8 text-center text-lg">{err}</p>}
       </div>
       <div className="pad-b mx-auto w-full max-w-md p-3">
-        {!err && <p className="mb-3 text-center text-sm text-mute">Pose le téléphone au sol, à 1 ou 2 m, bras visibles. L’image reste sur ton téléphone.</p>}
+        {!err && <p className="mb-3 text-center text-sm text-mute">Bêta : vérifie le total et corrige avec −1 ou +1. Téléphone au sol, à 1 ou 2 m, corps entier visible, seul dans le cadre. L’image reste sur ton téléphone.</p>}
         <div className="flex gap-2">
           {!err && <><button aria-label="Retirer une pompe" disabled={!n} onClick={() => bump(-1)} className="sport size-15 shrink-0 rounded-2xl bg-card text-3xl disabled:opacity-40">−1</button><button aria-label="Ajouter une pompe" onClick={() => bump(1)} className="sport size-15 shrink-0 rounded-2xl bg-card text-3xl">+1</button></>}
           <Big onClick={close}>{n ? 'Terminer la série' : 'Fermer'}</Big>

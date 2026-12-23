@@ -1,35 +1,54 @@
 // Compteur de pompes à partir des points du corps (MediaPipe Pose, 33 points).
-export type Pt = { x: number; y: number; z: number; visibility?: number }
+// Signal : hauteur de l'épaule au-dessus de la main, comparée à sa valeur bras tendus.
+// Il vaut de face comme de profil, alors que l'angle du coude est écrasé par la perspective.
+export type Pt = { x: number; y: number; z?: number; visibility?: number }
 
 const SIDES = [[11, 13, 15], [12, 14, 16]] as const // épaule, coude, poignet
-const DOWN = 100, UP = 150, MIN_MS = 500, SEEN = 0.55
+const DOWN = 0.62, UP = 0.85, MIN_MS = 500, WINDOW = 6000
+// Bien visible pour démarrer ; ensuite on tolère un bras à moitié caché et de courts trous.
+const SEEN = 0.55, KEEP = 0.35, GAP = 800
 
-const angle = (a: Pt, b: Pt, c: Pt) => {
-  const u = [a.x - b.x, a.y - b.y, a.z - b.z], v = [c.x - b.x, c.y - b.y, c.z - b.z]
-  const dot = u[0] * v[0] + u[1] * v[1] + u[2] * v[2], n = Math.hypot(...u) * Math.hypot(...v)
-  return n ? (Math.acos(Math.max(-1, Math.min(1, dot / n))) * 180) / Math.PI : 180
-}
+export type RepState = { ok: boolean; hint: string; height: number; counted: boolean }
 
-export type RepState = { ok: boolean; hint: string; elbow: number; down: boolean; counted: boolean }
-
-/** img : points dans l'image (0..1, y vers le bas) ; world : points 3D en mètres. */
+/** pts : points dans l'image (0..1, y vers le bas) ; t en ms. */
 export function makeCounter() {
-  let smooth: number | null = null, down = false, armed = false, lastRep = -1e9
-  return (img: Pt[] | undefined, world: Pt[] | undefined, t: number): RepState => {
-    const lost = (hint: string): RepState => { smooth = null; down = armed = false; return { ok: false, hint, elbow: 180, down: false, counted: false } }
-    if (!img?.length || !world?.length) return lost('Place-toi dans le cadre')
-    const vis = (s: readonly number[]) => Math.min(...s.map(i => img[i].visibility ?? 0))
-    const seen = SIDES.filter(s => vis(s) > SEEN)
-    if (!seen.length) return lost('Épaules, coudes et mains doivent être visibles')
-    if (!seen.every(([s, , w]) => img[w].y > img[s].y)) return lost('Mets-toi en position de pompe')
-    const raw = seen.reduce((m, [s, e, w]) => m + angle(world[s], world[e], world[w]), 0) / seen.length
-    smooth = smooth === null ? raw : smooth * 0.5 + raw * 0.5
+  let side = -1, smooth: number | null = null, down = false, lastRep = -1e9
+  let lastOk = -1e9, last: RepState | null = null
+  let past: { t: number; h: number }[] = [], top: { s: number; w: number; h: number } | null = null
+  const reset = () => { side = -1; smooth = null; down = false; past = []; top = null; last = null }
+  return (pts: Pt[] | undefined, t: number): RepState => {
+    const lost = (hint: string): RepState => {
+      if (last && t - lastOk < GAP) return { ...last, counted: false }
+      reset(); return { ok: false, hint, height: 0, counted: false }
+    }
+    if (!pts?.length) return lost('Place-toi dans le cadre')
+    const vis = SIDES.map(s => Math.min(...s.map(i => pts[i].visibility ?? 0)))
+    // On garde le même bras tant qu'il reste visible.
+    const hidden = 'Épaules, coudes et mains doivent être visibles'
+    if (side >= 0 && vis[side] < KEEP) { const r = lost(hidden); if (side >= 0) return r }
+    if (side < 0) {
+      const k = vis[0] > vis[1] ? 0 : 1
+      if (vis[k] < SEEN) return lost(hidden)
+      side = k
+    }
+    lastOk = t
+
+    const [s, , w] = SIDES[side], sy = pts[s].y, wy = pts[w].y
+    smooth = smooth === null ? wy - sy : smooth * 0.5 + (wy - sy) * 0.5
+    past = [...past.filter(p => t - p.t < WINDOW), { t, h: smooth }]
+    const max = Math.max(...past.map(p => p.h))
+    if (max < 0.06) return { ok: false, hint: 'Mets-toi en position, bras tendus', height: 0, counted: false }
+
+    const r = smooth / max
     let counted = false
-    // Un cycle = bras tendus, puis descente, puis bras tendus de nouveau.
-    if (smooth > UP) {
+    if (r > UP) {
       if (down && t - lastRep > MIN_MS) { counted = true; lastRep = t }
-      armed = true; down = false
-    } else if (smooth < DOWN && armed) down = true
-    return { ok: true, hint: down ? 'Remonte !' : armed ? 'Descends' : 'Tends les bras pour commencer', elbow: smooth, down, counted }
+      if (down || !top || smooth >= top.h) top = { s: sy, w: wy, h: smooth }
+      down = false
+    } else if (r < DOWN && top && !down) {
+      // Dans une pompe, l'épaule descend et la main ne bouge pas.
+      if (sy - top.s > 1.5 * Math.abs(wy - top.w)) down = true
+    }
+    return last = { ok: true, hint: down ? 'Remonte !' : 'Descends', height: r, counted }
   }
 }

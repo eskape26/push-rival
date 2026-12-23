@@ -45,17 +45,24 @@ test('chiffrement : lisible avec le lien, illisible sans, signature infalsifiabl
   assert.equal(parseCode('nimporte quoi'), null)
 })
 
-// Bras simulé : épaule au-dessus du poignet, coude plié à l'angle voulu.
-const pose = (deg: number, visibility = 0.9): Pt[] => {
-  const p: Pt[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility })), h = (deg * Math.PI) / 360
-  for (const [s, e, w] of [[11, 13, 15], [12, 14, 16]]) { p[w].y = 0.6 * Math.sin(h) + 0.01; p[e].x = 0.3 * Math.cos(h); p[e].y = p[w].y / 2 }
+// h : hauteur de l'épaule au-dessus de la main (1 = bras tendus). move : ce qui bouge.
+const pose = (h: number, move: 'épaule' | 'main' = 'épaule', visibility = 0.9): Pt[] => {
+  const p: Pt[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility }))
+  for (const [s, e, w] of [[11, 13, 15], [12, 14, 16]]) { p[w].y = move === 'épaule' ? 0.8 : 0.4 + 0.4 * h; p[s].y = move === 'épaule' ? 0.8 - 0.4 * h : 0.4; p[e].y = (p[s].y + p[w].y) / 2 }
   return p
 }
-const play = (angles: number[], dt = 33) => { const c = makeCounter(); let n = 0; angles.forEach((a, i) => { if (c(pose(a), pose(a), i * dt).counted) n++ }); return n }
-const cycle = (lo: number, k = 45) => Array.from({ length: k }, (_, i) => 170 - (170 - lo) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / k)))
+const play = (hs: number[], move?: 'épaule' | 'main', dt = 66) => { const c = makeCounter(); return hs.filter((h, i) => c(pose(h, move), i * dt).counted).length }
+const cycle = (lo: number, k = 24) => Array.from({ length: k }, (_, i) => 1 - (1 - lo) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / k)))
+const flat = (n: number) => Array(n).fill(1)
 test('caméra : cycles complets seulement, pas de doublon', () => {
-  assert.equal(play([...Array(10).fill(cycle(75)).flat(), 170, 170, 170, 170]), 10)
-  assert.equal(play(Array(5).fill(cycle(125)).flat()), 0, 'demi-pompes')
-  const c = makeCounter(); assert.equal(c(pose(170, 0.1), pose(170), 0).ok, false)
-  assert.equal(play([...cycle(75).slice(22), 170, 170, 170]), 0, 'commence en bas : cycle incomplet')
+  assert.equal(play([...flat(8), ...Array(10).fill(cycle(0.4)).flat(), ...flat(5)]), 10)
+  assert.equal(play([...flat(8), ...Array(10).fill(cycle(0.4)).flat().map((h, i) => h + 0.04 * Math.sin(i * 7)), ...flat(5)]), 10, 'mesure tremblante')
+  assert.equal(play([...flat(8), ...Array(5).fill(cycle(0.75)).flat()]), 0, 'demi-pompes')
+  assert.equal(play([...flat(8), ...Array(5).fill(cycle(0.3)).flat()], 'main'), 0, 'debout, bras agités')
+  assert.equal(play([...cycle(0.3).slice(12), ...flat(8)]), 0, 'commence en bas : cycle incomplet')
+  assert.equal(makeCounter()(pose(1, 'épaule', 0.1), 0).ok, false)
+  // Bras caché 300 ms au point bas de chaque pompe : on compte quand même. Disparu 2 s : on repart de zéro.
+  const c = makeCounter(), hs = [...flat(8), ...Array(6).fill(cycle(0.4)).flat(), ...flat(5)]
+  assert.equal(hs.filter((h, i) => c(i > 8 && Math.abs(((i - 8) % 24) - 12) < 3 ? undefined : pose(h), i * 66).counted).length, 6)
+  assert.equal(c(undefined, 60_000).ok, false)
 })
