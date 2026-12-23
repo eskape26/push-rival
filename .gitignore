@@ -1,0 +1,4 @@
+node_modules
+dist
+public/pose/wasm
+tests/out

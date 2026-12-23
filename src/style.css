@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@theme {
+  --font-sport: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --color-ink: #050507;
+  --color-card: #111116;
+  --color-line: #24242d;
+  --color-mute: #a3a3b2;
+}
+html, body, #root { min-height: 100%; background: #050507; }
+body { color: #fff; font-family: var(--font-sans); font-weight: 500; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+button { touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+button:disabled { cursor: default; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+input { font-size: 16px; } /* en dessous, iOS zoome sur le champ */
+.sport { font-family: var(--font-sport); font-style: italic; font-weight: 900; line-height: .9; font-variant-numeric: tabular-nums; text-transform: uppercase; }
+.lab { font-family: var(--font-sport); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.arena { background:
+  radial-gradient(90% 55% at 0% 8%, color-mix(in srgb, var(--me) 24%, transparent), transparent 70%),
+  radial-gradient(90% 55% at 100% 8%, color-mix(in srgb, var(--op) 24%, transparent), transparent 70%), #050507; }
+.pad-b { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.pad-t { padding-top: max(10px, env(safe-area-inset-top)); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
